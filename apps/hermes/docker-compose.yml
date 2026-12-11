@@ -5,7 +5,6 @@ services:
     restart: unless-stopped
     command: gateway run
     environment:
-      HERMES_DASHBOARD_PUBLIC_URL: https://wraeclast.bishop-bass.ts.net/hermes
       HERMES_UID: "1000"
       HERMES_GID: "1000"
     networks:
