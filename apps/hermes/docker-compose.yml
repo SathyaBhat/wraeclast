@@ -22,7 +22,11 @@ services:
       - "traefik.http.routers.hermes.tls=true"
       - "traefik.http.routers.hermes.tls.certresolver=tailscale"
       - "traefik.http.routers.hermes.tls.domains[0].main=wraeclast.bishop-bass.ts.net"
-      - "traefik.http.routers.hermes.middlewares=hermes-strip,hermes-prefix"
+      - "traefik.http.routers.hermes.middlewares=hermes-slash,hermes-strip,hermes-prefix"
+      # The app uses relative ./assets URLs, so /hermes must become /hermes/.
+      - "traefik.http.middlewares.hermes-slash.redirectregex.regex=^(https?://[^/]+)/hermes$$"
+      - "traefik.http.middlewares.hermes-slash.redirectregex.replacement=$${1}/hermes/"
+      - "traefik.http.middlewares.hermes-slash.redirectregex.permanent=true"
       - "traefik.http.middlewares.hermes-strip.stripprefix.prefixes=/hermes"
       - "traefik.http.middlewares.hermes-prefix.headers.customrequestheaders.X-Forwarded-Prefix=/hermes"
       - "traefik.http.routers.hermes.service=hermes"
