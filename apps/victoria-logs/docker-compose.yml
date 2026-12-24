@@ -1,0 +1,52 @@
+services:
+  victoria-logs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    container_name: victoria-logs
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/victoria-logs-data
+      - -retentionPeriod=14d
+      # Safety cap: drop the oldest days early if the data ever grows past this.
+      - -retention.maxDiskSpaceUsageBytes=20GiB
+      # Serve everything (UI, query and insert APIs) under /vlogs so Traefik needs no stripprefix.
+      - -http.pathPrefix=/vlogs
+    volumes:
+      - victoria_logs_data:/victoria-logs-data
+    networks:
+      - dokploy-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.services.victoria-logs.loadbalancer.server.port=9428"
+      - "traefik.http.routers.victoria-logs.entrypoints=web,websecure"
+      - "traefik.http.routers.victoria-logs.rule=Host(`wraeclast.bishop-bass.ts.net`) && PathPrefix(`/vlogs`)"
+      - "traefik.http.routers.victoria-logs.tls=true"
+      - "traefik.http.routers.victoria-logs.tls.certresolver=tailscale"
+      - "traefik.http.routers.victoria-logs.tls.domains[0].main=wraeclast.bishop-bass.ts.net"
+      - "traefik.http.routers.victoria-logs.middlewares=victoria-logs-slash"
+      - "traefik.http.middlewares.victoria-logs-slash.redirectregex.regex=^(https?://[^/]+)/vlogs$$"
+      - "traefik.http.middlewares.victoria-logs-slash.redirectregex.replacement=$${1}/vlogs/"
+      - "traefik.http.middlewares.victoria-logs-slash.redirectregex.permanent=true"
+
+  # Ships this host's Docker container logs and systemd journal to victoria-logs.
+  vector:
+    image: timberio/vector:0.64.0-debian
+    container_name: vector-wraeclast
+    restart: unless-stopped
+    command: ["--config", "/etc/vector/vector.yaml"]
+    depends_on:
+      - victoria-logs
+    volumes:
+      - ./vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - vector_data:/var/lib/vector
+    networks:
+      - dokploy-network
+
+volumes:
+  victoria_logs_data:
+  vector_data:
+networks:
+  dokploy-network:
+    external: true
