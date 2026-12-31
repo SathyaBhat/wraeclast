@@ -24,6 +24,23 @@ WINDOW_DAYS = 45
 TAG = "hermes-ynab-bills"
 
 
+def _load_env(path="/opt/data/.env"):
+    """Fill missing vars from .env; cron after a Hermes restart may lack them."""
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+    except OSError:
+        pass
+
+
+_load_env()
+
+
 def add_months(d, n):
     m = d.month - 1 + n
     y, m = d.year + m // 12, m % 12 + 1
